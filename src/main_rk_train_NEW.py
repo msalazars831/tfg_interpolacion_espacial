@@ -66,8 +66,9 @@ def train_regression_kriging_case(loader, preprocessor, covars, filepath, case_n
 
     # Ajustamos modelo de regresión-kriging
     model = RegressionKrigingModel()
+    model.fit(X_norm, y, coords_norm, months, station_ids)
+
     scores = cross_validate_group_kfold(
-        model,
         X,
         y,
         coords,
@@ -75,7 +76,7 @@ def train_regression_kriging_case(loader, preprocessor, covars, filepath, case_n
         station_ids,
         months_sen_cos=month_features[:, 1:3]
     )
-    model.fit(X_norm, y, coords_norm, months, station_ids)
+    # model.fit(X_norm, y, coords_norm, months, station_ids)
 
     return model, scores, mean_X, std_X, mean_coords, std_coords
 

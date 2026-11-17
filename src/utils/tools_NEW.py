@@ -8,6 +8,8 @@ import joblib
 from sklearn.preprocessing import StandardScaler
 from tensorflow.keras.models import load_model as keras_load_model
 
+from src.models.geostatistical_models.regression_kriging_model_NEW import RegressionKrigingModel
+
 # def load_models_from_disk():
 #     """
 #     Carga todos los modelos guardados desde los directorios de saved_models.
@@ -180,7 +182,6 @@ def cross_validate_loo(model, X, y, coords, months, station_ids):
 
 
 def cross_validate_group_kfold(
-    model,
     X,
     y,
     coords,
@@ -247,6 +248,7 @@ def cross_validate_group_kfold(
         coords_train_norm = coords_scaler.fit_transform(coords_train)
         coords_test_norm = coords_scaler.transform(coords_test)
 
+        model = RegressionKrigingModel()
         model.fit(
             X_train_norm,
             y_train,
