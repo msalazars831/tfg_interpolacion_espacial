@@ -1,0 +1,212 @@
+import time
+
+import numpy as np
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import GroupKFold
+from sklearn.preprocessing import StandardScaler
+
+from tensorflow import keras
+from tensorflow.keras import layers, regularizers
+
+
+# -------------------------
+# MODELO
+# -------------------------
+def build_model(input_dim, units=64, dropout_rate=0.3, lr=0.001):
+
+    model = keras.Sequential([
+        layers.Dense(
+            units,
+            input_shape=(input_dim,),
+            kernel_regularizer=regularizers.l2(lr)
+        ),
+        layers.BatchNormalization(),
+        layers.Activation("relu"),
+        layers.Dropout(dropout_rate),
+        layers.Dense(1)
+    ])
+
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=lr),
+        loss="mse",
+        metrics=["mae"]
+    )
+
+    return model
+
+
+# -------------------------
+# ENTRENAMIENTO
+# -------------------------
+def train_model(
+    model,
+    x_train,
+    y_train,
+    epochs=200,
+    batch_size=32
+):
+    early_stop = keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        patience=20,
+        restore_best_weights=True
+    )
+
+    history = model.fit(
+        x_train,
+        y_train,
+        epochs=epochs,
+        batch_size=batch_size,
+        validation_split=0.2,
+        verbose=0,
+        callbacks=[early_stop]
+    )
+
+    val_mae = np.min(history.history["val_mae"])
+    return model, val_mae
+
+
+def _prepare_training_data(obs_coVar, obs, varFilter):
+    obs = obs.copy()
+    obs_coVar = obs_coVar.copy()
+    obs.columns = obs.columns.str.strip()
+    obs_coVar.columns = obs_coVar.columns.str.strip()
+
+    missing_month_features = [
+        column
+        for column in ("month_sin", "month_cos")
+        if column not in obs.columns
+    ]
+    if missing_month_features:
+        if "month" not in obs.columns:
+            raise ValueError(
+                "obs debe contener month o las columnas month_sin y month_cos."
+            )
+        if "month_sin" not in obs.columns:
+            obs["month_sin"] = np.sin(
+                2 * np.pi * (obs["month"] - 1) / 12
+            )
+        if "month_cos" not in obs.columns:
+            obs["month_cos"] = np.cos(
+                2 * np.pi * (obs["month"] - 1) / 12
+            )
+
+    feature_columns = list(dict.fromkeys(
+        [*varFilter, "year", "month_sin", "month_cos"]
+    ))
+    df_join = obs.merge(obs_coVar, on="station_id", how="inner")
+
+    required_columns = ["value", *feature_columns]
+    df_train = df_join.dropna(subset=required_columns)
+    if df_train.empty:
+        raise ValueError("No hay filas completas para entrenar el modelo.")
+
+    return df_train, feature_columns
+
+
+def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
+    """Evalúa el entrenamiento con folds separados por estación."""
+    df_train, feature_columns = _prepare_training_data(
+        obs_coVar, obs, varFilter
+    )
+    x_frame = df_train[feature_columns]
+    month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
+    x_covariates = x_frame.drop(
+        columns=["month_sin", "month_cos"]
+    ).to_numpy(dtype=float)
+    y = df_train["value"].to_numpy(dtype=float)
+    groups = df_train["station_id"].to_numpy()
+
+    cv = GroupKFold(n_splits=n_splits)
+    mae_scores = []
+    rmse_scores = []
+    bias_scores = []
+    r2_scores = []
+
+    for fold, (train_idx, test_idx) in enumerate(
+        cv.split(x_covariates, y, groups=groups),
+        start=1
+    ):
+        scaler = StandardScaler()
+        x_train_cov = scaler.fit_transform(x_covariates[train_idx])
+        x_test_cov = scaler.transform(x_covariates[test_idx])
+
+        x_train = np.column_stack(
+            (x_train_cov, month_features[train_idx])
+        )
+        x_test = np.column_stack(
+            (x_test_cov, month_features[test_idx])
+        )
+
+        model = build_model(x_train.shape[1])
+        model, _ = train_model(model, x_train, y[train_idx])
+
+        predictions = model.predict(x_test, verbose=0).ravel()
+        mae = mean_absolute_error(y[test_idx], predictions)
+        rmse = np.sqrt(mean_squared_error(y[test_idx], predictions))
+        bias = np.mean(predictions - y[test_idx])
+        r2 = r2_score(y[test_idx], predictions)
+        mae_scores.append(mae)
+        rmse_scores.append(rmse)
+        bias_scores.append(bias)
+        r2_scores.append(r2)
+
+        print(
+            f"Fold {fold}: MAE={mae:.3f}, RMSE={rmse:.3f}, "
+            f"Bias={bias:.3f}, R²={r2:.3f}"
+        )
+
+    return {
+        "mae": np.asarray(mae_scores),
+        "rmse": np.asarray(rmse_scores),
+        "bias": np.asarray(bias_scores),
+        "r2": np.asarray(r2_scores),
+    }
+
+
+# -------------------------
+# FUNCIÓN PRINCIPAL
+# -------------------------
+def run_model(obs_coVar, obs, varFilter):
+
+    start_time = time.time()
+
+    df_train, feature_columns = _prepare_training_data(
+        obs_coVar, obs, varFilter
+    )
+
+    x_frame = df_train[feature_columns]
+    y_train = df_train["value"].to_numpy(dtype=float)
+    month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
+    x_covariates = x_frame.drop(
+        columns=["month_sin", "month_cos"]
+    ).to_numpy(dtype=float)
+
+    scaler = StandardScaler()
+    x_covariates = scaler.fit_transform(x_covariates)
+    mean = scaler.mean_.copy()
+    std = scaler.scale_.copy()
+    x_train = np.column_stack((x_covariates, month_features))
+
+
+    model = build_model(x_train.shape[1])
+    model, val_mae = train_model(model, x_train, y_train)
+
+    print(
+        f"Modelo entrenado con {len(x_train)} filas. "
+        f"Val MAE: {val_mae:.3f}"
+    )
+
+    end_time = time.time()
+    total_time = end_time - start_time
+
+    print("\n" + "=" * 60)
+    print("ENTRENAMIENTO FINALIZADO")
+    print("=" * 60)
+
+    print(
+        f"Tiempo total de ejecución: "
+        f"{total_time:.2f} segundos"
+    )
+
+    return model, mean, std
+
