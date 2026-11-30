@@ -7,8 +7,7 @@ import os
 import joblib
 from sklearn.preprocessing import StandardScaler
 from tensorflow.keras.models import load_model as keras_load_model
-
-from src.models.geostatistical_models.regression_kriging_model_NEW import RegressionKrigingModel
+from models.geostatistical_models.regression_kriging_model_NEW import RegressionKrigingModel
 
 # def load_models_from_disk():
 #     """
