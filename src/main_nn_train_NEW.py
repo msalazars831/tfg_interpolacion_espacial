@@ -107,4 +107,15 @@ if __name__ == "__main__":
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(model_stats, f, ensure_ascii=False, indent=4)
 
+    cv_scores = {
+        "nn_rr": {metric: values.tolist() for metric, values in scores_precip.items()},
+        "nn_tg": {metric: values.tolist() for metric, values in scores_tg.items()},
+        "nn_tn": {metric: values.tolist() for metric, values in scores_tn.items()},
+        "nn_tx": {metric: values.tolist() for metric, values in scores_tx.items()},
+    }
+
+    cv_scores_path = os.path.join(saved_models_dir, "cv_scores.json")
+    with open(cv_scores_path, "w", encoding="utf-8") as f:
+        json.dump(cv_scores, f, ensure_ascii=False, indent=4)
+
     print('hola')
