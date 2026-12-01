@@ -2,7 +2,7 @@ import time
 
 import numpy as np
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.preprocessing import StandardScaler
 
 from tensorflow import keras
@@ -12,13 +12,13 @@ from tensorflow.keras import layers, regularizers
 # -------------------------
 # MODELO
 # -------------------------
-def build_model(input_dim, units=64, dropout_rate=0.3, lr=0.001):
+def build_model(input_dim, units=64, dropout_rate=0.3, lr=0.001, l2_lambda=0.001):
 
     model = keras.Sequential([
         layers.Dense(
             units,
             input_shape=(input_dim,),
-            kernel_regularizer=regularizers.l2(lr)
+            kernel_regularizer=regularizers.l2(l2_lambda)
         ),
         layers.BatchNormalization(),
         layers.Activation("relu"),
@@ -38,13 +38,59 @@ def build_model(input_dim, units=64, dropout_rate=0.3, lr=0.001):
 # -------------------------
 # ENTRENAMIENTO
 # -------------------------
+# def train_model(
+#     model,
+#     x_train,
+#     y_train,
+#     epochs=200,
+#     batch_size=32
+# ):
+#     early_stop = keras.callbacks.EarlyStopping(
+#         monitor="val_loss",
+#         patience=20,
+#         restore_best_weights=True
+#     )
+
+#     history = model.fit(
+#         x_train,
+#         y_train,
+#         epochs=epochs,
+#         batch_size=batch_size,
+#         validation_split=0.2,
+#         verbose=0,
+#         callbacks=[early_stop]
+#     )
+
+#     val_mae = np.min(history.history["val_mae"])
+#     return model, val_mae
+
 def train_model(
     model,
     x_train,
     y_train,
+    station_ids,
     epochs=200,
-    batch_size=32
+    batch_size=32,
+    validation_size=0.2
 ):
+    # Separación interna por estaciones
+    gss = GroupShuffleSplit(
+        n_splits=1,
+        test_size=validation_size,
+        random_state=42
+    )
+
+    train_idx, val_idx = next(
+        gss.split(x_train, y_train, groups=station_ids)
+    )
+
+    x_train_internal = x_train[train_idx]
+    y_train_internal = y_train[train_idx]
+
+    x_val = x_train[val_idx]
+    y_val = y_train[val_idx]
+
+    # Early Stopping
     early_stop = keras.callbacks.EarlyStopping(
         monitor="val_loss",
         patience=20,
@@ -52,17 +98,26 @@ def train_model(
     )
 
     history = model.fit(
-        x_train,
-        y_train,
+        x_train_internal,
+        y_train_internal,
         epochs=epochs,
         batch_size=batch_size,
-        validation_split=0.2,
+        validation_data=(x_val, y_val),
         verbose=0,
         callbacks=[early_stop]
     )
 
-    val_mae = np.min(history.history["val_mae"])
-    return model, val_mae
+    # Métricas con los mejores pesos restaurados
+    val_loss, val_mae = model.evaluate(
+        x_val,
+        y_val,
+        verbose=0
+    )
+
+    best_epoch = np.argmin(history.history["val_loss"]) + 1
+
+    return model, val_mae, best_epoch
+
 
 
 def _prepare_training_data(obs_coVar, obs, varFilter):
@@ -114,7 +169,7 @@ def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
         columns=["month_sin", "month_cos"]
     ).to_numpy(dtype=float)
     y = df_train["value"].to_numpy(dtype=float)
-    groups = df_train["station_id"].to_numpy()
+    station_ids = df_train["station_id"].to_numpy()
 
     cv = GroupKFold(n_splits=n_splits)
     mae_scores = []
@@ -123,7 +178,7 @@ def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
     r2_scores = []
 
     for fold, (train_idx, test_idx) in enumerate(
-        cv.split(x_covariates, y, groups=groups),
+        cv.split(x_covariates, y, groups=station_ids),
         start=1
     ):
         scaler = StandardScaler()
@@ -138,7 +193,7 @@ def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
         )
 
         model = build_model(x_train.shape[1])
-        model, _ = train_model(model, x_train, y[train_idx])
+        model, _, _ = train_model(model, x_train, y[train_idx], station_ids[train_idx])
 
         predictions = model.predict(x_test, verbose=0).ravel()
         mae = mean_absolute_error(y[test_idx], predictions)
@@ -176,6 +231,7 @@ def run_model(obs_coVar, obs, varFilter):
 
     x_frame = df_train[feature_columns]
     y_train = df_train["value"].to_numpy(dtype=float)
+    station_ids = df_train["station_id"].to_numpy()
     month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
     x_covariates = x_frame.drop(
         columns=["month_sin", "month_cos"]
@@ -189,11 +245,12 @@ def run_model(obs_coVar, obs, varFilter):
 
 
     model = build_model(x_train.shape[1])
-    model, val_mae = train_model(model, x_train, y_train)
+    model, val_mae, best_epoch = train_model(model, x_train, y_train, station_ids)
 
     print(
         f"Modelo entrenado con {len(x_train)} filas. "
-        f"Val MAE: {val_mae:.3f}"
+        f"Val MAE: {val_mae:.3f}. "
+        f"Mejor época: {best_epoch}"
     )
 
     end_time = time.time()
