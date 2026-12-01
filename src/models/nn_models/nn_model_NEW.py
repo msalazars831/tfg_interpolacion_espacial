@@ -5,8 +5,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.preprocessing import StandardScaler
 
-from tensorflow import keras
-from tensorflow.keras import layers, regularizers
+from tensorflow import keras # type: ignore
+from tensorflow.keras import layers, regularizers # type: ignore
 
 
 # -------------------------
@@ -119,7 +119,9 @@ def train_model(
     return model, val_mae, best_epoch
 
 
-
+# --------------------------------
+# PREPARAR DATOS DE ENTRENAMIENTO
+# --------------------------------
 def _prepare_training_data(obs_coVar, obs, varFilter):
     obs = obs.copy()
     obs_coVar = obs_coVar.copy()
@@ -158,6 +160,9 @@ def _prepare_training_data(obs_coVar, obs, varFilter):
     return df_train, feature_columns
 
 
+# --------------------------------
+# FUNCIÓN PARA VALIDACIÓN CRUZADA
+# --------------------------------
 def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
     """Evalúa el entrenamiento con folds separados por estación."""
     df_train, feature_columns = _prepare_training_data(
