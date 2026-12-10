@@ -62,7 +62,8 @@ def build_model(input_dim, units=64, dropout_rate=0.3, lr=0.001, l2_lambda=0.001
 #     )
 
 #     val_mae = np.min(history.history["val_mae"])
-#     return model, val_mae
+#     best_epoch = (np.argmin(history.history["val_loss"]) + 1)
+#     return model, best_epoch
 
 def train_model(
     model,
@@ -80,14 +81,20 @@ def train_model(
         random_state=42
     )
 
-    train_idx, val_idx = next(
-        gss.split(x_train, y_train, groups=station_ids)
-    )
+    train_idx, val_idx = next(gss.split(x_train, y_train, groups=station_ids))
 
-    x_train_internal = x_train[train_idx]
+    x_covariates = x_train[:, :-2]
+    month_features = x_train[:, -2:]
+
+    # Normalizacion de las covariables espaciales y temporales (sin meses)
+    scaler = StandardScaler()
+    x_train_covariates = scaler.fit_transform(x_covariates[train_idx])
+    x_val_covariates = scaler.transform(x_covariates[val_idx])
+
+    x_train_internal = np.column_stack((x_train_covariates, month_features[train_idx]))
     y_train_internal = y_train[train_idx]
 
-    x_val = x_train[val_idx]
+    x_val = np.column_stack((x_val_covariates, month_features[val_idx]))
     y_val = y_train[val_idx]
 
     # Early Stopping
@@ -116,7 +123,7 @@ def train_model(
 
     best_epoch = np.argmin(history.history["val_loss"]) + 1
 
-    return model, val_mae, best_epoch
+    return model, val_mae, best_epoch, scaler.mean_.copy(), scaler.scale_.copy()
 
 
 # --------------------------------
@@ -159,20 +166,18 @@ def _prepare_training_data(obs_coVar, obs, varFilter):
 
     return df_train, feature_columns
 
-
 # --------------------------------
 # FUNCIÓN PARA VALIDACIÓN CRUZADA
 # --------------------------------
 def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
     """Evalúa el entrenamiento con folds separados por estación."""
-    df_train, feature_columns = _prepare_training_data(
-        obs_coVar, obs, varFilter
-    )
+
+    df_train, feature_columns = _prepare_training_data(obs_coVar, obs, varFilter)
+
     x_frame = df_train[feature_columns]
     month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
-    x_covariates = x_frame.drop(
-        columns=["month_sin", "month_cos"]
-    ).to_numpy(dtype=float)
+    x_covariates = x_frame.drop(columns=["month_sin", "month_cos"]).to_numpy(dtype=float)
+
     y = df_train["value"].to_numpy(dtype=float)
     station_ids = df_train["station_id"].to_numpy()
 
@@ -181,30 +186,36 @@ def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
     rmse_scores = []
     bias_scores = []
     r2_scores = []
+    epochs = []
 
     for fold, (train_idx, test_idx) in enumerate(
         cv.split(x_covariates, y, groups=station_ids),
         start=1
     ):
-        scaler = StandardScaler()
-        x_train_cov = scaler.fit_transform(x_covariates[train_idx])
-        x_test_cov = scaler.transform(x_covariates[test_idx])
-
-        x_train = np.column_stack(
-            (x_train_cov, month_features[train_idx])
-        )
-        x_test = np.column_stack(
-            (x_test_cov, month_features[test_idx])
-        )
+        # -------------------------
+        # Entrenamiento del modelo
+        # -------------------------
+        x_train = np.column_stack((x_covariates[train_idx], month_features[train_idx]))
 
         model = build_model(x_train.shape[1])
-        model, _, _ = train_model(model, x_train, y[train_idx], station_ids[train_idx])
+        model, val_mae, best_epoch, mean, std = train_model(
+            model, x_train, y[train_idx], station_ids[train_idx]
+        )
+        epochs.append(best_epoch)
+
+        # ----------------------------------------------
+        # Evaluacion del modelo en el conjunto de prueba
+        # ----------------------------------------------
+        x_test_cov = (x_covariates[test_idx] - mean) / std
+        x_test = np.column_stack((x_test_cov, month_features[test_idx]))
 
         predictions = model.predict(x_test, verbose=0).ravel()
+
         mae = mean_absolute_error(y[test_idx], predictions)
         rmse = np.sqrt(mean_squared_error(y[test_idx], predictions))
         bias = np.mean(predictions - y[test_idx])
         r2 = r2_score(y[test_idx], predictions)
+
         mae_scores.append(mae)
         rmse_scores.append(rmse)
         bias_scores.append(bias)
@@ -220,8 +231,8 @@ def cross_validate_model(obs_coVar, obs, varFilter, n_splits=5):
         "rmse": np.asarray(rmse_scores),
         "bias": np.asarray(bias_scores),
         "r2": np.asarray(r2_scores),
+        "epochs": np.asarray(epochs)
     }
-
 
 # -------------------------
 # FUNCIÓN PRINCIPAL
@@ -230,27 +241,22 @@ def run_model(obs_coVar, obs, varFilter):
 
     start_time = time.time()
 
-    df_train, feature_columns = _prepare_training_data(
-        obs_coVar, obs, varFilter
-    )
+    df_train, feature_columns = _prepare_training_data(obs_coVar, obs, varFilter)
 
     x_frame = df_train[feature_columns]
+    month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
+    x_covariates = x_frame.drop(columns=["month_sin", "month_cos"]).to_numpy(dtype=float)
+    
     y_train = df_train["value"].to_numpy(dtype=float)
     station_ids = df_train["station_id"].to_numpy()
-    month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
-    x_covariates = x_frame.drop(
-        columns=["month_sin", "month_cos"]
-    ).to_numpy(dtype=float)
 
-    scaler = StandardScaler()
-    x_covariates = scaler.fit_transform(x_covariates)
-    mean = scaler.mean_.copy()
-    std = scaler.scale_.copy()
     x_train = np.column_stack((x_covariates, month_features))
 
-
+    # Construir y entrenar el modelo
     model = build_model(x_train.shape[1])
-    model, val_mae, best_epoch = train_model(model, x_train, y_train, station_ids)
+    model, val_mae, best_epoch, mean, std = train_model(
+        model, x_train, y_train, station_ids
+    )
 
     print(
         f"Modelo entrenado con {len(x_train)} filas. "
@@ -271,4 +277,92 @@ def run_model(obs_coVar, obs, varFilter):
     )
 
     return model, mean, std
+
+
+
+
+# -------------------------------------------------------
+# Funciones para entrenamiento con numero de epocas fijas 
+# -------------------------------------------------------
+
+# ------------------------------
+# ENTRENAMIENTO CON ÉPOCAS FIJAS
+# ------------------------------
+def train_model_fixed_epochs(
+    model,
+    x_train,
+    y_train,
+    epochs,
+    batch_size=32
+):
+    # No contiene EarlyStopping, ya que se entrena con un número fijo de épocas.
+    model.fit(
+        x_train,
+        y_train,
+        epochs=epochs,
+        batch_size=batch_size,
+        shuffle=True,
+        verbose=0
+    )
+
+    return model
+
+# -------------------------
+# FUNCIÓN PRINCIPAL CON ÉPOCAS FIJAS
+# -------------------------
+def run_model_fixed_epochs(
+    obs_coVar,
+    obs,
+    varFilter,
+    epochs,
+    batch_size=32
+):
+
+    start_time = time.time()
+
+    # Preparar los datos
+    df_train, feature_columns = _prepare_training_data(obs_coVar, obs, varFilter)
+
+    x_frame = df_train[feature_columns]
+    month_features = x_frame[["month_sin", "month_cos"]].to_numpy(dtype=float)
+    x_covariates = x_frame.drop(columns=["month_sin", "month_cos"]).to_numpy(dtype=float)
+
+    y_train = df_train["value"].to_numpy(dtype=float)
+
+    # Normalizar las covariables espaciales y temporales
+    scaler = StandardScaler()
+
+    x_covariates = scaler.fit_transform(x_covariates)
+    mean = scaler.mean_.copy()
+    std = scaler.scale_.copy()
+
+    # Incorporar las variables cíclicas sin normalizarlas
+    x_train = np.column_stack((x_covariates, month_features))
+
+    # Crear y entrenar el modelo desde cero
+    model = build_model(x_train.shape[1])
+
+    model = train_model_fixed_epochs(model, x_train, y_train, epochs=epochs, batch_size=batch_size)
+
+    # Información del entrenamiento
+    print(
+        f"Modelo entrenado con {len(x_train)} filas "
+        f"y {epochs} épocas."
+    )
+
+    end_time = time.time()
+    total_time = end_time - start_time
+
+    print("\n" + "=" * 60)
+    print("ENTRENAMIENTO DEFINITIVO FINALIZADO")
+    print("=" * 60)
+
+    print(
+        f"Tiempo total de ejecución: "
+        f"{total_time:.2f} segundos"
+    )
+
+    return model, mean, std
+
+
 
