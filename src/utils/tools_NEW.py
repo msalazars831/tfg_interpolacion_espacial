@@ -47,7 +47,7 @@ from models.geostatistical_models.regression_kriging_model_NEW import Regression
 #     return models
 
 
-def load_models_from_disk(geostat_dir: str, nn_dir: str):
+def load_models_from_disk(geostat_dir: str, nn_dir: str, nn_dir_fe=None):
     """
     Carga los modelos guardados en los directorios especificados.
 
@@ -59,6 +59,9 @@ def load_models_from_disk(geostat_dir: str, nn_dir: str):
 
     nn_dir : str
         Ruta al directorio donde están guardados los modelos NN (.h5).
+
+    nn_dir_fe : str
+        Ruta al directorio donde están guardados los modelos NN con épocas fijas (.h5).
 
     Returns
     -------
@@ -72,6 +75,8 @@ def load_models_from_disk(geostat_dir: str, nn_dir: str):
     # Convertir las rutas recibidas a objetos Path
     geostat_dir = pathlib.Path(geostat_dir)
     nn_dir = pathlib.Path(nn_dir)
+    if nn_dir_fe is not None:
+        nn_dir_fe = pathlib.Path(nn_dir_fe)
 
     # Cargar modelos geoestadísticos (pickle)
     if geostat_dir.exists():
@@ -83,6 +88,13 @@ def load_models_from_disk(geostat_dir: str, nn_dir: str):
     # Cargar modelos NN
     if nn_dir.exists():
         for h5_file in nn_dir.glob("*.h5"):
+            model_name = h5_file.stem
+            models[model_name] = keras_load_model(str(h5_file))
+            print(f"Modelo cargado: {model_name}")
+
+    # Cargar modelos NN con epocas fijas si se proporciona el directorio
+    if nn_dir_fe is not None and nn_dir_fe.exists():
+        for h5_file in nn_dir_fe.glob("*.h5"):
             model_name = h5_file.stem
             models[model_name] = keras_load_model(str(h5_file))
             print(f"Modelo cargado: {model_name}")
