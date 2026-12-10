@@ -90,8 +90,9 @@ class SpatialPreprocessor:
 
         feature_cols = [
             col for col in df.columns
-            if col not in exclude_cols
+            if col not in exclude_cols and col != "year"
         ]
+        feature_cols.append("year")
 
         X = df[feature_cols].values
 
