@@ -395,7 +395,17 @@ class SpatialDataLoader:
 
         return df
     
-    def load_full_mesh(self):
+    def generate_temporal_range(self, first_year, first_month, last_year, last_month):
+        """Genera una fila por cada mes dentro del rango indicado, ambos inclusive."""
+        start = pd.Timestamp(year=first_year, month=first_month, day=1)
+        end = pd.Timestamp(year=last_year, month=last_month, day=1)
+        if start > end:
+            raise ValueError("La fecha inicial debe ser anterior o igual a la fecha final.")
+
+        months = pd.date_range(start=start, end=end, freq="MS")
+        return pd.DataFrame({"year": months.year, "month": months.month})
+
+    def load_full_mesh(self, first_year=1951, last_year=2025, first_month=1, last_month=9):
         """
         Carga la malla completa de puntos para interpolación, incluyendo
         latitud, longitud y covariables topográficas.
@@ -417,28 +427,39 @@ class SpatialDataLoader:
         # self.covariates = self.covariates.replace([' NaN'], np.nan)
         # malla = malla.dropna()
         malla = malla.fillna(0)
+        malla = malla.drop(columns=["swi"], errors="ignore")
 
         malla["station_id"] = (malla["station_id"].astype(str).str.strip().str.zfill(6))
+
+        # malla = self.add_temporal_features(
+        #     malla,
+        #     first_year=first_year,
+        #     first_month=first_month,
+        #     last_year=last_year,
+        #     last_month=last_month,
+        # )
+
+        # malla = self.add_monthly_sin_cos(malla)
 
         # X_malla, _, coords_malla, station_ids_malla = preprocessor.get_model_arrays(malla) # TODO: modificar funcion o crear nueva porque la malla no tiene y
         # TODO: solucion temporal:
         # Coordenadas (usar las del fichero de covariables)
-        coords_malla = malla[["Longitud", "Latitud"]].values
-        station_ids_malla = malla["station_id"].values
-        # Columnas que NO deben entrar en X_malla
-        exclude_cols = ["station_id", "Longitud", "Latitud"]
-        feature_cols = [
-            col for col in malla.columns
-            if col not in exclude_cols
-        ]
-        X_malla = malla[feature_cols].values
+        # coords_malla = malla[["Longitud", "Latitud"]].values
+        # station_ids_malla = malla["station_id"].values
+        # # Columnas que NO deben entrar en X_malla
+        # exclude_cols = ["station_id", "Longitud", "Latitud"]
+        # feature_cols = [
+        #     col for col in malla.columns
+        #     if col not in exclude_cols
+        # ]
+        # X_malla = malla[feature_cols].values
 
-        # Columnas que NO deben entrar en X_malla_2
-        exclude_cols_2 = ["station_id", "aspect"]
-        feature_cols_2 = [
-            col for col in malla.columns
-            if col not in exclude_cols_2
-        ]
-        malla_2 = malla[feature_cols_2].values
+        # # Columnas que NO deben entrar en X_malla_2
+        # exclude_cols_2 = ["station_id", "aspect"]
+        # feature_cols_2 = [
+        #     col for col in malla.columns
+        #     if col not in exclude_cols_2
+        # ]
+        # malla_2 = malla[feature_cols_2].values
 
-        return malla_2, coords_malla, X_malla, station_ids_malla
+        return malla
