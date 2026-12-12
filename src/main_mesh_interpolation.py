@@ -250,7 +250,7 @@ if __name__ == "__main__":
     for model_name, result in all_results.items():
 
         result.to_csv(
-            f"src/results/interpolated_maps/{model_name}_interpolation.csv",
+            f"src/results/interpolation/{model_name}_interpolation.csv",
             index=False
         )
 

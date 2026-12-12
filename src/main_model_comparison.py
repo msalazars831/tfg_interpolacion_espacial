@@ -3,14 +3,14 @@ from itertools import combinations
 
 import pandas as pd
 
-from src.evaluation.comparison_metrics import (
+from evaluation.comparison_metrics import (
     prepare_pair,
     calculate_pixel_metrics,
     summarize_pixel_metrics,
     calculate_temporal_metrics,
     calculate_spatial_metrics
 )
-from src.evaluation.data_utils import load_predictions
+from evaluation.data_utils import load_predictions
 
 
 # ============================================================
@@ -21,7 +21,7 @@ MODELS = ["rk", "nn", "nn_fe"]
 VARIABLES = ["tg", "tn", "tx", "rr"]
 
 PREDICTIONS_DIR = Path(
-    "src/results/interpolated_maps"
+    "src/results/interpolation"
 )
 
 OUTPUT_DIR = Path(

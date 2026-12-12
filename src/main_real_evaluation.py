@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from spatial_data_loader_NEW import SpatialDataLoader
-from src.evaluation.data_utils import load_predictions, load_real_observations, match_observations_predictions
-from src.evaluation.real_metrics import calculate_all_evaluation_metrics
+from data_reader.spatial_data_loader_NEW import SpatialDataLoader
+from evaluation.data_utils import load_predictions, load_real_observations, match_observations_predictions
+from evaluation.real_metrics import calculate_all_evaluation_metrics
 
 
 # ============================================================
@@ -13,7 +13,7 @@ MODELS = ["rk", "nn", "nn_fe"]
 VARIABLES = ["tg", "tn", "tx", "rr"]
 
 PREDICTIONS_DIR = Path(
-    "src/results/interpolated_maps"
+    "src/results/interpolation"
 )
 
 OUTPUT_DIR = Path(
@@ -87,6 +87,7 @@ def run_real_evaluation(
             loader=loader,
             filepath=climate_filepaths[variable]
         )
+        # Esta funcion hace tambien la union con covariables para conseguir lon y lat
 
         print(
             f"  Observaciones reales cargadas: "
