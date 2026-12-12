@@ -105,7 +105,9 @@ def run_model_comparison(
             # ------------------------------------------------
 
             pixel_metrics = calculate_pixel_metrics(
-                merged
+                merged,
+                model_a_name=model_a,
+                model_b_name=model_b
             )
 
             pixel_metrics.to_csv(
@@ -131,7 +133,9 @@ def run_model_comparison(
                 temporal_series,
                 annual_cycle
             ) = calculate_temporal_metrics(
-                merged
+                merged,
+                model_a_name=model_a,
+                model_b_name=model_b
             )
 
             temporal_summary.to_csv(
@@ -154,7 +158,11 @@ def run_model_comparison(
             # ------------------------------------------------
 
             spatial_summary, spatial_map = (
-                calculate_spatial_metrics(merged)
+                calculate_spatial_metrics(
+                    merged,
+                    model_a_name=model_a,
+                    model_b_name=model_b
+                )
             )
 
             spatial_summary.to_csv(

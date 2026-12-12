@@ -114,7 +114,11 @@ def benjamini_hochberg(p_values):
 # MÉTRICAS POR PÍXEL
 # ============================================================
 
-def calculate_pixel_metrics(merged):
+def calculate_pixel_metrics(
+    merged,
+    model_a_name="a",
+    model_b_name="b"
+):
     """
     Calcula métricas temporales para cada píxel.
     """
@@ -159,8 +163,8 @@ def calculate_pixel_metrics(merged):
         else:
             t_stat, t_p = 0.0, 1.0
 
-        result["mean_a"] = np.mean(a)
-        result["mean_b"] = np.mean(b)
+        result[f"mean_{model_a_name}"] = np.mean(a)
+        result[f"mean_{model_b_name}"] = np.mean(b)
         result["mean_difference"] = np.mean(a - b)
         result["paired_t_statistic"] = t_stat
         result["paired_t_pvalue"] = t_p
@@ -191,8 +195,8 @@ def calculate_pixel_metrics(merged):
             variance_ratio = np.nan
             f_p = np.nan
 
-        result["variance_a"] = var_a
-        result["variance_b"] = var_b
+        result[f"variance_{model_a_name}"] = var_a
+        result[f"variance_{model_b_name}"] = var_b
         result["variance_ratio"] = variance_ratio
         result["variance_f_pvalue"] = f_p
 
@@ -285,7 +289,11 @@ def summarize_pixel_metrics(metrics):
 # MÉTRICAS TEMPORALES
 # ============================================================
 
-def calculate_temporal_metrics(merged):
+def calculate_temporal_metrics(
+    merged,
+    model_a_name="a",
+    model_b_name="b"
+):
     """
     Compara las series temporales de los promedios espaciales.
 
@@ -343,12 +351,12 @@ def calculate_temporal_metrics(merged):
 
     summary = pd.DataFrame([{
         "n_months": len(temporal),
-        "mean_temporal_a": np.mean(a),
-        "mean_temporal_b": np.mean(b),
+        f"mean_temporal_{model_a_name}": np.mean(a),
+        f"mean_temporal_{model_b_name}": np.mean(b),
         "temporal_pearson_r": correlation,
         "temporal_pearson_pvalue": correlation_p,
-        "trend_a_per_decade": slope_a * 10,
-        "trend_b_per_decade": slope_b * 10,
+        f"trend_{model_a_name}_per_decade": slope_a * 10,
+        f"trend_{model_b_name}_per_decade": slope_b * 10,
         "trend_difference_per_decade": (
             (slope_a - slope_b) * 10
         )
@@ -384,6 +392,20 @@ def calculate_temporal_metrics(merged):
     summary["annual_cycle_pearson_r"] = annual_corr
     summary["annual_cycle_pearson_pvalue"] = annual_p
 
+    temporal = temporal.rename(
+        columns={
+            "mean_a": f"mean_{model_a_name}",
+            "mean_b": f"mean_{model_b_name}"
+        }
+    )
+
+    annual_cycle = annual_cycle.rename(
+        columns={
+            "mean_a": f"mean_{model_a_name}",
+            "mean_b": f"mean_{model_b_name}"
+        }
+    )
+
     return summary, temporal, annual_cycle
 
 
@@ -393,7 +415,9 @@ def calculate_temporal_metrics(merged):
 
 def calculate_spatial_metrics(
     merged,
-    random_state=RANDOM_STATE
+    random_state=RANDOM_STATE,
+    model_a_name="a",
+    model_b_name="b"
 ):
     """
     Calcula métricas espaciales a partir del promedio temporal
@@ -414,6 +438,12 @@ def calculate_spatial_metrics(
     )
 
     if len(spatial) < 3:
+        spatial = spatial.rename(
+            columns={
+                "mean_a": f"mean_{model_a_name}",
+                "mean_b": f"mean_{model_b_name}"
+            }
+        )
         return pd.DataFrame(), spatial
 
     transformer = Transformer.from_crs(
@@ -453,8 +483,12 @@ def calculate_spatial_metrics(
 
     result = {}
 
-    result.update(spatial_summary(values_a, "a"))
-    result.update(spatial_summary(values_b, "b"))
+    result.update(
+        spatial_summary(values_a, model_a_name)
+    )
+    result.update(
+        spatial_summary(values_b, model_b_name)
+    )
 
     if np.std(values_a) > 0 and np.std(values_b) > 0:
         spatial_corr, _ = pearsonr(values_a, values_b)
@@ -491,8 +525,8 @@ def calculate_spatial_metrics(
         ) / nearest_distances[valid]
     )
 
-    result["smoothness_a_per_km"] = smoothness_a
-    result["smoothness_b_per_km"] = smoothness_b
+    result[f"smoothness_{model_a_name}_per_km"] = smoothness_a
+    result[f"smoothness_{model_b_name}_per_km"] = smoothness_b
 
     # --------------------------------------------------------
     # Longitud de correlación espacial aproximada
@@ -599,12 +633,19 @@ def calculate_spatial_metrics(
 
         return np.nan
 
-    result["correlation_length_a_km"] = (
+    result[f"correlation_length_{model_a_name}_km"] = (
         estimate_correlation_length(values_a)
     )
 
-    result["correlation_length_b_km"] = (
+    result[f"correlation_length_{model_b_name}_km"] = (
         estimate_correlation_length(values_b)
+    )
+
+    spatial = spatial.rename(
+        columns={
+            "mean_a": f"mean_{model_a_name}",
+            "mean_b": f"mean_{model_b_name}"
+        }
     )
 
     return pd.DataFrame([result]), spatial
