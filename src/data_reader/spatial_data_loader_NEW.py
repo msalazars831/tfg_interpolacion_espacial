@@ -405,7 +405,7 @@ class SpatialDataLoader:
         months = pd.date_range(start=start, end=end, freq="MS")
         return pd.DataFrame({"year": months.year, "month": months.month})
 
-    def load_full_mesh(self, first_year=1951, last_year=2025, first_month=1, last_month=9):
+    def load_full_mesh(self):
         """
         Carga la malla completa de puntos para interpolación, incluyendo
         latitud, longitud y covariables topográficas.
