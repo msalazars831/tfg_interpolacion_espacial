@@ -30,7 +30,7 @@ if __name__ == "__main__":
     # malla, coords_malla, X_malla, station_ids_malla = loader.load_full_mesh()
     malla = loader.load_full_mesh()
     # columnas malla: [station_id, Longitud, Latitud, ..., hcurv, curv] 1 fila por estación
-    temp = loader.generate_temporal_range(first_year=1951, first_month=1, last_year=2025, last_month=9)
+    temp = loader.generate_temporal_range(first_year=2011, first_month=1, last_year=2025, last_month=9)
     # columnas temp: [year, month]
     temp_sin_cos = loader.add_monthly_sin_cos(temp)
     # columnas temp_sin_cos: [year, month, month_sin, month_cos]
