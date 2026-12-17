@@ -38,7 +38,7 @@ if __name__ == "__main__":
     # ---------------------------------------------
     # CARGAR VARIABLE CLIMÁTICA *PRECIPITACIÓN*
     # ---------------------------------------------
-    raw_precip = loader.load_climate_variable(filepath="data\ECA_blend_rr.csv")
+    raw_precip = loader.load_climate_variable(filepath="data/training/ECA_blend_rr.csv")
     # Eliminamos estaciones con promedio NaN
     notna_precip = loader.remove_nan_values(raw_precip)
     # Añadir columnas month_sin, month_cos
@@ -66,7 +66,7 @@ if __name__ == "__main__":
     # ---------------------------------------------
     # CARGAR VARIABLE CLIMÁTICA *TEMPERATURA MEDIA*
     # ---------------------------------------------
-    raw_tg = loader.load_climate_variable(filepath="data\ECA_blend_tg.csv")
+    raw_tg = loader.load_climate_variable(filepath="data/training/ECA_blend_tg.csv")
     # Eliminamos estaciones con promedio NaN
     notna_tg = loader.remove_nan_values(raw_tg)
     # Añadir columnas month_sin, month_cos
@@ -94,7 +94,7 @@ if __name__ == "__main__":
     # ----------------------------------------------
     # CARGAR VARIABLE CLIMÁTICA *TEMPERATURA MINIMA*
     # ----------------------------------------------
-    raw_tn = loader.load_climate_variable(filepath="data\ECA_blend_tn.csv")
+    raw_tn = loader.load_climate_variable(filepath="data/training/ECA_blend_tn.csv")
     # Eliminamos estaciones con promedio NaN
     notna_tn = loader.remove_nan_values(raw_tn)
     # Añadir columnas month_sin, month_cos
@@ -122,7 +122,7 @@ if __name__ == "__main__":
     # ----------------------------------------------
     # CARGAR VARIABLE CLIMÁTICA *TEMPERATURA MAXIMA*
     # ----------------------------------------------
-    raw_tx = loader.load_climate_variable(filepath="data\ECA_blend_tx.csv")
+    raw_tx = loader.load_climate_variable(filepath="data/training/ECA_blend_tx.csv")
     # Eliminamos estaciones con promedio NaN
     notna_tx = loader.remove_nan_values(raw_tx)
     # Añadir columnas month_sin, month_cos
@@ -189,5 +189,3 @@ if __name__ == "__main__":
     cv_scores_path = os.path.join(saved_models_dir, "cv_scores.json")
     with open(cv_scores_path, "w", encoding="utf-8") as f:
         json.dump(cv_scores, f, ensure_ascii=False, indent=4)
-
-    print('hola')
