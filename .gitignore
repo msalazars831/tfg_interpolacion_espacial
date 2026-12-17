@@ -9,6 +9,8 @@
 *.png
 *.json
 *.txt
+*.pdf
+*.tex
 
 # Folders
 __pycache__/
