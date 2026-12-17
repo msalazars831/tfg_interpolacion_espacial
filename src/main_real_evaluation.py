@@ -169,10 +169,10 @@ if __name__ == "__main__":
     )
 
     climate_filepaths = {
-        "tg": "data/ECA_blend_tg.csv",
-        "tn": "data/ECA_blend_tn.csv",
-        "tx": "data/ECA_blend_tx.csv",
-        "rr": "data/ECA_blend_rr.csv"
+        "tg": "data/eval/ECA_blend_tg.csv",
+        "tn": "data/eval/ECA_blend_tn.csv",
+        "tx": "data/eval/ECA_blend_tx.csv",
+        "rr": "data/eval/ECA_blend_rr.csv"
     }
 
     run_real_evaluation(
