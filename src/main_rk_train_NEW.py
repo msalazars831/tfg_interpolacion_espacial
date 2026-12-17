@@ -119,7 +119,7 @@ if __name__ == "__main__":
         loader,
         preprocessor,
         covars,
-        "data/ECA_blend_rr.csv",
+        "data/training/ECA_blend_rr.csv",
         case_name="PRECIPITACIÓN"
     )
     save_model(rk_precip, saved_models_dir, "rk_rr")
@@ -132,7 +132,7 @@ if __name__ == "__main__":
         loader,
         preprocessor,
         covars,
-        "data/ECA_blend_tg.csv",
+        "data/training/ECA_blend_tg.csv",
         case_name="TEMPERATURA MEDIA"
     )
     save_model(rk_tg, saved_models_dir, "rk_tg")
@@ -145,7 +145,7 @@ if __name__ == "__main__":
         loader,
         preprocessor,
         covars,
-        "data/ECA_blend_tx.csv",
+        "data/training/ECA_blend_tx.csv",
         case_name="TEMPERATURA MAXIMA"
     )
     save_model(rk_tx, saved_models_dir, "rk_tx")
@@ -158,7 +158,7 @@ if __name__ == "__main__":
         loader,
         preprocessor,
         covars,
-        "data/ECA_blend_tn.csv",
+        "data/training/ECA_blend_tn.csv",
         case_name="TEMPERATURA MINIMA"
     )
     save_model(rk_tn, saved_models_dir, "rk_tn")
